@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Athena R&D — QR Tag Generator</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f5f5f0; color: #1a1a1a; min-height: 100vh; }
+    @media screen {
+      .screen-ui { max-width: 680px; margin: 0 auto; padding: 40px 24px 80px; }
+      header { display: flex; align-items: center; gap: 12px; margin-bottom: 40px; }
+      .logo { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; color: #1a1a1a; }
+      .logo span { color: #2d7a3a; }
+      h2 { font-size: 13px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: #888; margin-bottom: 24px; }
+      .card { background: white; border-radius: 12px; padding: 28px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+      .field-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
+      .field-row:last-child { margin-bottom: 0; }
+      label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #666; }
+      select, input[type="text"], input[type="url"], input[type="password"] { width: 100%; padding: 10px 14px; border: 1.5px solid #e0e0e0; border-radius: 8px; font-size: 15px; color: #1a1a1a; background: #fafafa; appearance: none; transition: border-color 0.15s; }
+      select:focus, input:focus { outline: none; border-color: #2d7a3a; background: white; }
+      .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+      .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 24px; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; }
+      .btn-primary { background: #2d7a3a; color: white; width: 100%; }
+      .btn-primary:hover { background: #256630; }
+      .btn-primary:disabled { background: #aaa; cursor: not-allowed; }
+      .btn-secondary { background: #f0f0f0; color: #333; }
+      .btn-secondary:hover { background: #e4e4e4; }
+      .actions { display: flex; gap: 10px; margin-top: 20px; }
+      .status-bar { background: #eef6f0; border: 1.5px solid #b8ddc0; border-radius: 8px; padding: 12px 16px; font-size: 14px; color: #2d7a3a; margin-bottom: 20px; display: none; }
+      .status-bar.error { background: #fef0f0; border-color: #f5c0c0; color: #b03030; }
+      .tag-count-badge { display: inline-block; background: #2d7a3a; color: white; border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 700; margin-left: 8px; }
+      #preview-section { display: none; }
+      .preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; margin-top: 16px; }
+      .tag-card { background: white; border: 1.5px solid #e0e0e0; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; }
+      .tag-card .qr-wrap { width: 110px; height: 110px; }
+      .tag-card .qr-wrap canvas, .tag-card .qr-wrap img { width: 110px !important; height: 110px !important; }
+      .tag-meta { text-align: center; line-height: 1.5; }
+      .tag-meta .plant-id { font-weight: 700; font-size: 14px; letter-spacing: 0.03em; }
+      .tag-meta .cohort-name { color: #555; font-size: 11px; }
+      .tag-meta .treatment { color: #2d7a3a; font-weight: 600; font-size: 11px; }
+      .tag-meta .block-rep { color: #999; font-size: 10px; }
+      .cohort-info { background: #f8f8f5; border-radius: 8px; padding: 12px 16px; font-size: 13px; color: #555; margin-top: 10px; display: none; line-height: 1.8; }
+      .cohort-info strong { color: #1a1a1a; }
+      .auth-section { background: #fff9f0; border: 1.5px solid #f5d0b8; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+      .auth-section .note { font-size: 12px; color: #666; margin-top: 8px; }
+    }
+    @media print {
+      .screen-ui { display: none !important; }
+      body { background: white; }
+      .print-page { display: block !important; }
+      .print-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; padding: 6mm; }
+      .print-tag { border: 0.5px solid #ccc; border-radius: 3mm; padding: 3mm; display: flex; flex-direction: column; align-items: center; gap: 2mm; page-break-inside: avoid; font-family: -apple-system, Arial, sans-serif; }
+      .print-tag .qr-wrap { width: 28mm; height: 28mm; }
+      .print-tag .qr-wrap canvas, .print-tag .qr-wrap img { width: 28mm !important; height: 28mm !important; }
+      .print-tag .p-id { font-size: 8pt; font-weight: 700; text-align: center; letter-spacing: 0.02em; }
+      .print-tag .p-cohort { font-size: 6pt; color: #555; text-align: center; }
+      .print-tag .p-treatment { font-size: 6.5pt; font-weight: 600; color: #2d7a3a; text-align: center; }
+      .print-tag .p-block-rep { font-size: 5.5pt; color: #888; text-align: center; }
+      .print-page-header { font-size: 8pt; color: #888; padding: 3mm 6mm 0; border-bottom: 0.5px solid #ddd; margin-bottom: 3mm; display: flex; justify-content: space-between; }
+    }
+    .print-page { display: none; }
+  </style>
+</head>
+<body>
+
+<div class="screen-ui">
+  <header>
+    <div class="logo">Athena <span>R&D</span></div>
+  </header>
+
+  <h2>QR Tag Generator</h2>
+
+  <div id="status-bar" class="status-bar"></div>
+
+  <!-- Authentication -->
+  <div id="auth-section" class="card auth-section">
+    <div class="field-row">
+      <label>Airtable API Token</label>
+      <input type="password" id="token-input" placeholder="pat...">
+      <div class="note">Get your token from https://airtable.com/account/tokens — select "data.write" scope</div>
+    </div>
+    <button class="btn btn-primary" onclick="setToken()" style="margin-top: 14px;">Authenticate</button>
+  </div>
+
+  <!-- Main UI (hidden until authenticated) -->
+  <div id="main-section" style="display: none;">
+    <div class="card">
+      <div class="field-row">
+        <label>Cohort</label>
+        <select id="cohort-select">
+          <option value="">— Loading cohorts… —</option>
+        </select>
+      </div>
+      <div id="cohort-info" class="cohort-info"></div>
+    </div>
+
+    <div class="card">
+      <h2>Filters <small style="font-size:11px;text-transform:none;letter-spacing:0;color:#aaa;">(optional)</small></h2>
+      <div class="filters">
+        <div class="field-row">
+          <label>Treatment</label>
+          <select id="filter-treatment">
+            <option value="">All treatments</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <label>Block</label>
+          <select id="filter-block">
+            <option value="">All blocks</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="field-row">
+        <label>QR Base URL</label>
+        <input type="url" id="base-url" value="https://build.athena.ag/observe" placeholder="https://build.athena.ag/observe">
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="generate-btn" disabled>Generate Tags</button>
+
+    <div id="preview-section">
+      <div class="actions">
+        <button class="btn btn-primary" onclick="window.print()">🖨 Print Tags</button>
+        <button class="btn btn-secondary" onclick="resetView()">← New Query</button>
+      </div>
+      <div style="margin-top: 24px;">
+        <h2>Preview <span id="tag-count-badge" class="tag-count-badge">0</span></h2>
+        <div id="preview-grid" class="preview-grid"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="print-page" id="print-page">
+  <div class="print-page-header">
+    <span id="print-title">Athena R&D — Plant Tags</span>
+    <span id="print-date"></span>
+  </div>
+  <div id="print-grid" class="print-grid"></div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("airtable-token") || "";
+const BASE_ID = "appcY8Ch8OTthFSPA";
+
+const TABLES = {
+  cohorts: "tbluEMRQeaiihexg8",
+  treatments: "tbluWq1IZe2OiNJq2",
+  plants: "tblglxcf0R7gAhsf1",
+};
+
+function setToken() {
+  const token = document.getElementById("token-input").value.trim();
+  if (!token) {
+    showStatus("Token cannot be empty", true);
+    return;
+  }
+  TOKEN = token;
+  localStorage.setItem("airtable-token", token);
+  document.getElementById("auth-section").style.display = "none";
+  document.getElementById("main-section").style.display = "block";
+  init();
+}
+
+if (TOKEN) {
+  document.getElementById("auth-section").style.display = "none";
+  document.getElementById("main-section").style.display = "block";
+}
+
+async function atFetch(tableId, params = {}) {
+  const url = new URL(`https://api.airtable.com/v0/${BASE_ID}/${tableId}`);
+  Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${TOKEN}` } });
+  if (!res.ok) throw new Error(`Airtable ${res.status}: ${await res.text()}`);
+  return res.json();
+}
+
+async function atFetchAll(tableId, params = {}) {
+  let records = [], offset;
+  do {
+    const p = { ...params, pageSize: 100 };
+    if (offset) p.offset = offset;
+    const data = await atFetch(tableId, p);
+    records = records.concat(data.records || []);
+    offset = data.offset;
+  } while (offset);
+  return records;
+}
+
+const $ = id => document.getElementById(id);
+function showStatus(msg, isError = false) {
+  const bar = $("status-bar");
+  bar.textContent = msg;
+  bar.className = "status-bar" + (isError ? " error" : "");
+  bar.style.display = "block";
+}
+function clearStatus() { $("status-bar").style.display = "none"; }
+
+let allCohorts = [];
+let allPlants = [];
+let currentCohort = null;
+
+async function init() {
+  try {
+    allCohorts = await atFetchAll(TABLES.cohorts, {
+      fields: ["Cohort #", "Description", "Rows", "Columns"],
+      sort: [{ field: "Cohort #", direction: "asc" }]
+    });
+
+    const sel = $("cohort-select");
+    sel.innerHTML = '<option value="">— Select a cohort —</option>';
+    allCohorts.forEach(r => {
+      const opt = document.createElement("option");
+      opt.value = r.id;
+      opt.textContent = r.fields["Cohort #"] || r.id;
+      sel.appendChild(opt);
+    });
+    clearStatus();
+  } catch (e) {
+    showStatus("Failed to load cohorts: " + e.message, true);
+  }
+}
+
+$("cohort-select").addEventListener("change", async function () {
+  const cohortId = this.value;
+  $("generate-btn").disabled = true;
+  $("filter-treatment").innerHTML = '<option value="">All treatments</option>';
+  $("filter-block").innerHTML = '<option value="">All blocks</option>';
+  $("cohort-info").style.display = "none";
+  $("preview-section").style.display = "none";
+  allPlants = [];
+  currentCohort = null;
+
+  if (!cohortId) return;
+
+  currentCohort = allCohorts.find(r => r.id === cohortId);
+  const f = currentCohort?.fields || {};
+
+  const rows = f["Rows"] || "—";
+  const cols = f["Columns"] || "—";
+  const desc = f["Description"] || "";
+
+  let infoHTML = `<strong>Layout:</strong> ${rows} rows × ${cols} columns`;
+  if (desc) infoHTML += ` — ${desc}`;
+  $("cohort-info").innerHTML = infoHTML;
+  $("cohort-info").style.display = "block";
+
+  showStatus("Loading plants…");
+
+  try {
+    allPlants = await atFetchAll(TABLES.plants, {
+      filterByFormula: `{Cohort #} = "${cohortId}"`,
+      fields: ["Plant ID", "Treatment ID", "Block", "Replication"],
+    });
+
+    const treatments = await atFetchAll(TABLES.treatments, {
+      filterByFormula: `{Cohorts} = "${cohortId}"`,
+      fields: ["Treatment ID"],
+    });
+
+    const tSel = $("filter-treatment");
+    treatments.forEach(t => {
+      const opt = document.createElement("option");
+      opt.value = t.id;
+      opt.textContent = t.fields["Treatment ID"] || t.id;
+      tSel.appendChild(opt);
+    });
+
+    const blocks = new Set();
+    allPlants.forEach(p => {
+      const b = p.fields["Block"];
+      if (b) blocks.add(b);
+    });
+    if (blocks.size > 0) {
+      const bSel = $("filter-block");
+      Array.from(blocks).sort().forEach(b => {
+        const opt = document.createElement("option");
+        opt.value = b;
+        opt.textContent = `Block ${b}`;
+        bSel.appendChild(opt);
+      });
+    }
+
+    clearStatus();
+    if (allPlants.length === 0) {
+      showStatus("No plants found for this cohort.");
+    } else {
+      showStatus(`${allPlants.length} plant${allPlants.length !== 1 ? "s" : ""} loaded.`);
+      $("generate-btn").disabled = false;
+    }
+  } catch (e) {
+    showStatus("Error loading plants: " + e.message, true);
+  }
+});
+
+$("generate-btn").addEventListener("click", generateTags);
+
+async function generateTags() {
+  const treatmentFilter = $("filter-treatment").value;
+  const blockFilter = $("filter-block").value;
+  const baseUrl = $("base-url").value.trim() || "https://build.athena.ag/observe";
+
+  let plants = allPlants.slice();
+
+  if (treatmentFilter) {
+    plants = plants.filter(p => {
+      const tg = p.fields["Treatment ID"];
+      return tg === treatmentFilter;
+    });
+  }
+  if (blockFilter) {
+    plants = plants.filter(p => String(p.fields["Block"]) === String(blockFilter));
+  }
+
+  if (plants.length === 0) {
+    showStatus("No plants match the selected filters.", true);
+    return;
+  }
+
+  const cohortName = currentCohort?.fields?.["Cohort #"] || "Unknown";
+  const previewGrid = $("preview-grid");
+  const printGrid = $("print-grid");
+  previewGrid.innerHTML = "";
+  printGrid.innerHTML = "";
+
+  $("tag-count-badge").textContent = plants.length;
+  $("print-title").textContent = `Athena R&D — Cohort ${cohortName} — Plant Tags`;
+  $("print-date").textContent = new Date().toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+
+  for (const plant of plants) {
+    const f = plant.fields;
+    const plantId = f["Plant ID"] || `Plant ${plant.id}`;
+
+    let treatmentLabel = "—";
+    const tidField = f["Treatment ID"];
+    if (tidField) {
+      treatmentLabel = tidField;
+    }
+
+    const block = f["Block"];
+    const rep = f["Replication"];
+    const blockRepStr = block ? `Block ${block} · Rep ${rep || 1}` : (rep ? `Rep ${rep}` : "");
+
+    const qrUrl = `${baseUrl}?plant=${encodeURIComponent(plantId)}`;
+
+    const screenTag = document.createElement("div");
+    screenTag.className = "tag-card";
+
+    const qrWrapScreen = document.createElement("div");
+    qrWrapScreen.className = "qr-wrap";
+    screenTag.appendChild(qrWrapScreen);
+
+    const meta = document.createElement("div");
+    meta.className = "tag-meta";
+    meta.innerHTML = `
+      <div class="plant-id">${plantId}</div>
+      <div class="cohort-name">Cohort ${cohortName}</div>
+      <div class="treatment">${treatmentLabel}</div>
+      ${blockRepStr ? `<div class="block-rep">${blockRepStr}</div>` : ""}
+    `;
+    screenTag.appendChild(meta);
+    previewGrid.appendChild(screenTag);
+
+    new QRCode(qrWrapScreen, {
+      text: qrUrl,
+      width: 110,
+      height: 110,
+      correctLevel: QRCode.CorrectLevel.M,
+    });
+
+    const printTag = document.createElement("div");
+    printTag.className = "print-tag";
+
+    const qrWrapPrint = document.createElement("div");
+    qrWrapPrint.className = "qr-wrap";
+    printTag.appendChild(qrWrapPrint);
+
+    const metaHTML = `
+      <div class="p-id">${plantId}</div>
+      <div class="p-cohort">Cohort ${cohortName}</div>
+      <div class="p-treatment">${treatmentLabel}</div>
+      ${blockRepStr ? `<div class="p-block-rep">${blockRepStr}</div>` : ""}
+    `;
+    printTag.innerHTML += metaHTML;
+    printGrid.appendChild(printTag);
+
+    new QRCode(qrWrapPrint, {
+      text: qrUrl,
+      width: 106,
+      height: 106,
+      correctLevel: QRCode.CorrectLevel.M,
+    });
+  }
+
+  $("preview-section").style.display = "block";
+  clearStatus();
+  showStatus(`${plants.length} tags ready. Click "Print Tags" to open the print dialog.`);
+  $("preview-section").scrollIntoView({ behavior: "smooth" });
+}
+
+function resetView() {
+  $("preview-section").style.display = "none";
+  $("cohort-select").value = "";
+  $("filter-treatment").innerHTML = '<option value="">All treatments</option>';
+  $("filter-block").innerHTML = '<option value="">All blocks</option>';
+  $("cohort-info").style.display = "none";
+  $("generate-btn").disabled = true;
+  allPlants = [];
+  currentCohort = null;
+  clearStatus();
+}
+
+if (TOKEN) init();
+</script>
+</body>
+</html>
